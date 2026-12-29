@@ -13,7 +13,7 @@ Plain text with **bold**, *italic*, ***bold italic***, ~~strikethrough~~, `inlin
 >
 > — a well-known fact
 
-Symbols and other scripts come from fallback fonts: → ⇒ ≈ ≠ ∑ ∞ ★ ♥ ✓ — 日本語のテキスト — 中文 — 한국어.
+Symbols and other scripts come from fallback fonts: → ⇒ ≈ ≠ ∑ ∞ ★ ✓ — 日本語のテキスト — 中文 — 한국어.
 
 ## Lists
 

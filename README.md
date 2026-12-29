@@ -1,4 +1,4 @@
-# mdhoney 🍯
+# mdhoney
 
 A small, fast Markdown reader for Linux. No Electron, no web view.
 
