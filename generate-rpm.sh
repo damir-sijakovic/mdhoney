@@ -39,6 +39,7 @@ BuildRequires:  gcc-c++
 BuildRequires:  pkgconfig(glfw3)
 BuildRequires:  pkgconfig(glesv2)
 BuildRequires:  pkgconfig(fontconfig)
+BuildRequires:  pkgconfig(dbus-1)
 Requires:       hicolor-icon-theme
 Recommends:     xdg-utils
 Recommends:     dejavu-sans-fonts
@@ -90,7 +91,7 @@ else
     # Only build/rpm is shared with the container.
     "$engine" run --rm --security-opt label=disable -v "$work:/work" "$image" sh -ec '
         dnf -y -q install rpm-build make gcc gcc-c++ "pkgconfig(glfw3)" "pkgconfig(glesv2)" \
-            "pkgconfig(fontconfig)"
+            "pkgconfig(fontconfig)" "pkgconfig(dbus-1)"
         rpmbuild -bb --define "_topdir /tmp/rpm" --define "_sourcedir /work" /work/mdhoney.spec
         cp -r /tmp/rpm/RPMS /work/
         chown -R --reference=/work/mdhoney.spec /work/RPMS'

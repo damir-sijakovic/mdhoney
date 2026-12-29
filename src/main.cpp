@@ -1,7 +1,7 @@
 // mdhoney: a Markdown reader. md4c -> HTML -> litehtml layout -> NanoVGX -> OpenGL ES 3.
 //
-//   mdhoney [file.md[#heading]] [--dark] [--grayscale] [--serif] [--zoom F] [--find TEXT]
-//           [--size WxH] [--scroll PX] [--png out.png]
+//   mdhoney [file.md[#heading]] [--light|--dark|--system] [--grayscale] [--serif] [--zoom F]
+//           [--find TEXT] [--size WxH] [--scroll PX] [--png out.png]
 #include <algorithm>
 #include <cmath>
 #include <csignal>
@@ -30,6 +30,8 @@
 #include "container_nanovg.h"
 #include "fonts.h"
 #include "markdown.h"
+#include "settings.h"
+#include "system_theme.h"
 #include "textindex.h"
 #include "theme.h"
 
@@ -55,8 +57,8 @@ Drop a `.md` file on this window, or start it with `mdhoney file.md`.
 | <kbd>Ctrl+F</kbd>, then <kbd>Enter</kbd> / <kbd>Shift+Enter</kbd> | Find in page, next / previous |
 | <kbd>Ctrl+C</kbd> / <kbd>Ctrl+A</kbd> | Copy selection / select all |
 | <kbd>Ctrl +</kbd> / <kbd>Ctrl −</kbd> / <kbd>Ctrl 0</kbd> | Zoom in / out / reset (or Ctrl+wheel) |
-| Right click | Menu: light, dark, grayscale |
-| <kbd>t</kbd> | Light / dark theme |
+| Right click | Menu: light, dark, system, grayscale |
+| <kbd>t</kbd> | Light / dark theme (remembered) |
 | <kbd>f</kbd> | Sans / serif body font |
 | <kbd>r</kbd> | Reload (files also reload automatically when they change) |
 | <kbd>Esc</kbd> | Close the menu or find bar, clear the selection, or quit |
@@ -83,6 +85,7 @@ enum menu_entry
 {
     MENU_LIGHT,
     MENU_DARK,
+    MENU_SYSTEM,
     MENU_SEPARATOR,
     MENU_GRAYSCALE,
     MENU_COUNT
@@ -101,7 +104,11 @@ struct app_t
     md_result   page;     // converted HTML
     long long   mtime = 0;
 
-    bool  dark      = false;
+    settings_t   saved; // as in the settings file; options on the command line don't change it
+    theme_mode   mode = theme_mode::light;
+    system_theme desktop;       // light/dark preference of the desktop
+    bool         dark = false; // what is shown now
+
     bool  grayscale = false;
     bool  serif     = false;
     float zoom      = 1.0f;
@@ -256,9 +263,42 @@ void build_document(app_t& app)
     app.dirty    = true;
 }
 
+// Removes emoji, which look out of place in a title bar, and the extra spaces they leave.
+std::string without_emoji(const std::string& text)
+{
+    std::string out;
+    for(size_t i = 0; i < text.size();)
+    {
+        unsigned char c   = static_cast<unsigned char>(text[i]);
+        size_t        len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+        len               = std::min(len, text.size() - i);
+        unsigned code     = len == 1 ? c : c & (0x7Fu >> len);
+        for(size_t k = 1; k < len; k++)
+        {
+            code = (code << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3Fu);
+        }
+        bool emoji = (code >= 0x1F000 && code <= 0x1FAFF) || (code >= 0x2600 && code <= 0x27BF) || // pictures, symbols
+                     (code >= 0x23E9 && code <= 0x23FA) || code == 0x231A || code == 0x231B ||     // clocks, media keys
+                     code == 0x2B50 || code == 0x2B55 || code == 0x2B1B || code == 0x2B1C ||       // stars, circles, squares
+                     (code >= 0xE0020 && code <= 0xE007F) || // parts of flags
+                     code == 0xFE0F || code == 0x200D || code == 0x20E3; // emoji style, joiner, keycap
+        if(!emoji && !(c == ' ' && (out.empty() || out.back() == ' ')))
+        {
+            out.append(text, i, len);
+        }
+        i += len;
+    }
+    while(!out.empty() && out.back() == ' ')
+    {
+        out.pop_back();
+    }
+    return out;
+}
+
 void update_title(app_t& app)
 {
-    std::string name = !app.page.title.empty() ? app.page.title : (app.path.empty() ? "Welcome" : base_name(app.path));
+    std::string title = without_emoji(app.page.title);
+    std::string name  = !title.empty() ? title : (app.path.empty() ? "Welcome" : base_name(app.path));
     glfwSetWindowTitle(app.window, (name + " \xE2\x80\x94 mdhoney").c_str());
 }
 
@@ -520,6 +560,21 @@ void set_dark(app_t& app, bool dark)
     }
 }
 
+// Shows the theme for the current mode.
+void apply_mode(app_t& app)
+{
+    set_dark(app, app.mode == theme_mode::system ? app.desktop.dark() : app.mode == theme_mode::dark);
+}
+
+// Changes the mode and remembers it for next time.
+void choose_mode(app_t& app, theme_mode mode)
+{
+    app.mode = mode;
+    apply_mode(app);
+    app.saved.theme = mode;
+    save_settings(app.saved);
+}
+
 void set_grayscale(app_t& app, bool on)
 {
     app.grayscale = on;
@@ -646,7 +701,7 @@ rect_t menu_rect(const app_t& app)
 {
     float s = app.ui_scale;
     float w = 176.0f * s;
-    float h = 6.0f * s * 2 + 30.0f * s * 3 + 9.0f * s;
+    float h = 6.0f * s * 2 + 30.0f * s * (MENU_COUNT - 1) + 9.0f * s;
     float x = std::clamp(app.menu_x, 4.0f * s, std::max(4.0f * s, app.win_w - w - 4.0f * s));
     float y = std::clamp(app.menu_y, 4.0f * s, std::max(4.0f * s, app.win_h - h - 4.0f * s));
     return {x, y, w, h};
@@ -698,13 +753,18 @@ void activate_menu(app_t& app, int item)
     switch(item)
     {
     case MENU_LIGHT:
-        set_dark(app, false);
+        choose_mode(app, theme_mode::light);
         break;
     case MENU_DARK:
-        set_dark(app, true);
+        choose_mode(app, theme_mode::dark);
+        break;
+    case MENU_SYSTEM:
+        choose_mode(app, theme_mode::system);
         break;
     case MENU_GRAYSCALE:
         set_grayscale(app, !app.grayscale);
+        app.saved.grayscale = app.grayscale;
+        save_settings(app.saved);
         break;
     default:
         break;
@@ -840,7 +900,7 @@ void draw_menu(app_t& app)
     rect_t m = menu_rect(app);
     draw_panel(app, m, 8 * s);
 
-    const char* labels[MENU_COUNT] = {"Light", "Dark", nullptr, "Grayscale"};
+    const char* labels[MENU_COUNT] = {"Light", "Dark", "System", nullptr, "Grayscale"};
     nvgFontFace(app.vg, "sans-serif");
     nvgFontSize(app.vg, 14.5f * s);
     nvgTextAlign(app.vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
@@ -891,7 +951,10 @@ void draw_menu(app_t& app)
         } else
         {
             // Radio button
-            bool on = (i == MENU_DARK) == app.dark;
+            int  chosen = app.mode == theme_mode::system ? MENU_SYSTEM
+                          : app.mode == theme_mode::dark ? MENU_DARK
+                                                         : MENU_LIGHT;
+            bool on     = i == chosen;
             nvgBeginPath(app.vg);
             nvgCircle(app.vg, cx, cy, 6.5f * s);
             nvgStrokeColor(app.vg, on ? c.accent : c.muted);
@@ -1395,7 +1458,7 @@ void on_key(GLFWwindow* w, int key, int /*scancode*/, int action, int mods)
         }
         break;
     case GLFW_KEY_T:
-        set_dark(app, !app.dark);
+        choose_mode(app, app.dark ? theme_mode::light : theme_mode::dark);
         break;
     case GLFW_KEY_F:
         app.serif = !app.serif;
@@ -1451,8 +1514,8 @@ bool autoscroll_selection(app_t& app)
 } // namespace
 
 static const char* USAGE =
-    "usage: mdhoney [file.md[#heading]] [--dark] [--grayscale] [--serif] [--zoom F] [--find TEXT]\n"
-    "               [--size WxH] [--scroll PX] [--png out.png]\n"
+    "usage: mdhoney [file.md[#heading]] [--light|--dark|--system] [--grayscale] [--serif] [--zoom F]\n"
+    "               [--find TEXT] [--size WxH] [--scroll PX] [--png out.png]\n"
     "       mdhoney --help | --version\n";
 
 static int usage_error(const std::string& message)
@@ -1481,6 +1544,7 @@ int main(int argc, char** argv)
     int         width = 900, height = 1000;
     float       start_scroll = 0;
     int         exit_code    = 0;
+    bool        mode_given   = false;
 
     for(int i = 1; i < argc; i++)
     {
@@ -1496,9 +1560,10 @@ int main(int argc, char** argv)
         if(a == "--png")
         {
             png = value;
-        } else if(a == "--dark")
+        } else if(a == "--light" || a == "--dark" || a == "--system")
         {
-            app.dark = true;
+            app.mode   = a == "--light" ? theme_mode::light : a == "--dark" ? theme_mode::dark : theme_mode::system;
+            mode_given = true;
         } else if(a == "--grayscale")
         {
             app.grayscale = true;
@@ -1544,6 +1609,19 @@ int main(int argc, char** argv)
             file = a;
         }
     }
+
+    // Options apply to this run only. Images don't depend on settings, so scripts get the same result everywhere.
+    if(png.empty())
+    {
+        app.saved     = load_settings();
+        app.mode      = mode_given ? app.mode : app.saved.theme;
+        app.grayscale = app.grayscale || app.saved.grayscale;
+    }
+    if(png.empty() || app.mode == theme_mode::system)
+    {
+        app.desktop.start();
+    }
+    app.dark = app.mode == theme_mode::system ? app.desktop.dark() : app.mode == theme_mode::dark;
 
     signal(SIGCHLD, SIG_IGN); // don't leave zombie xdg-open processes
 
@@ -1653,6 +1731,12 @@ int main(int argc, char** argv)
             app.pending_link.clear();
             close_menu(app);
             handle_link(app, link);
+        }
+
+        // Follow the desktop when it switches between light and dark.
+        if(app.desktop.poll())
+        {
+            apply_mode(app);
         }
 
         // Live reload when the file changes on disk.

@@ -60,6 +60,16 @@ expect "unwritable --png" 1 "failed to save" --png "$tmp/no/such/dir/x.png"
 render welcome
 render sample samples/sample.md
 render second samples/second.md
+# Remembered choices must not change --png images.
+mkdir -p "$tmp/config/mdhoney"
+printf 'theme=dark\ngrayscale=yes\n' >"$tmp/config/mdhoney/settings"
+XDG_CONFIG_HOME=$tmp/config render saved-dark samples/sample.md
+if cmp -s "$tmp/sample.png" "$tmp/saved-dark.png"; then pass "--png ignores saved choices"; else
+    fail "--png ignores saved choices"; fi
+render light samples/sample.md --light
+if cmp -s "$tmp/sample.png" "$tmp/light.png"; then pass "--png defaults to light"; else
+    fail "--png defaults to light"; fi
+render system samples/sample.md --system
 render dark samples/sample.md --dark
 render grayscale samples/sample.md --grayscale
 render serif-zoom samples/sample.md --serif --zoom 1.5

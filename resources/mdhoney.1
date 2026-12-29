@@ -5,7 +5,7 @@ mdhoney \- small, fast Markdown reader
 .SH SYNOPSIS
 .B mdhoney
 .RI [ file\fR[\fB#\fIheading\fR]]
-.RB [ \-\-dark ]
+.RB [ \-\-light | \-\-dark | \-\-system ]
 .RB [ \-\-grayscale ]
 .RB [ \-\-serif ]
 .RB [ \-\-zoom
@@ -40,11 +40,16 @@ Web links and other files open with
 .BR xdg\-open (1).
 .SH OPTIONS
 .TP
-.B \-\-dark
-Start with the dark theme.
+.BR \-\-light ", " \-\-dark ", " \-\-system
+Use the light theme, the dark theme, or the desktop's light/dark preference.
+This applies to this run only.
+Without one of these options, the last choice made in the menu or with the
+.B t
+key is used, or the desktop's preference if there is none.
 .TP
 .B \-\-grayscale
-Draw everything in shades of grey, including images.
+Draw everything in shades of grey, including images, for this run only.
+The right\-click menu can turn this on and remember it.
 .TP
 .B \-\-serif
 Use a serif font for body text.
@@ -72,6 +77,8 @@ is given and found.
 .BI \-\-png " out.png"
 Render one frame to a PNG image and exit, without showing a window.
 A graphical session is still needed.
+Remembered choices are ignored: the image is in colour, with the light theme,
+unless an option says otherwise.
 .TP
 .BR \-h ", " \-\-help
 Print a usage summary and exit.
@@ -109,7 +116,8 @@ Copy the selection / select all.
 Zoom in / out / reset.
 .TP
 .B t
-Switch between the light and dark themes.
+Switch between the light and dark themes, and remember the choice.
+The right\-click menu can also choose to follow the desktop.
 .TP
 .B f
 Switch between the sans and serif body fonts.
@@ -134,6 +142,27 @@ image could not be written.
 .TP
 .B 2
 An option was not recognised, or its value was missing or invalid.
+.SH FILES
+.TP
+.I ~/.config/mdhoney/settings
+The choices made in the right\-click menu:
+.B theme
+is
+.BR light ,
+.B dark
+or
+.BR system ,
+and
+.B grayscale
+is
+.B yes
+or
+.BR no .
+It is under
+.B $XDG_CONFIG_HOME
+instead of
+.I ~/.config
+if that is set.
 .SH EXAMPLES
 Open a file at a heading:
 .PP

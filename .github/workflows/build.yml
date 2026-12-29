@@ -17,7 +17,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y make pkg-config g++ dpkg-dev libglfw3-dev libgles-dev \
-            libfontconfig-dev libgl1-mesa-dri libegl1 fonts-dejavu-core xvfb xauth
+            libfontconfig-dev libdbus-1-dev libgl1-mesa-dri libegl1 fonts-dejavu-core xvfb xauth
       - run: make -j$(nproc)
       - run: make check
       - run: ./generate-deb.sh
@@ -35,7 +35,7 @@ jobs:
       - name: Install dependencies
         run: |
           dnf -y install make gcc gcc-c++ rpm-build 'pkgconfig(glfw3)' 'pkgconfig(glesv2)' \
-            'pkgconfig(fontconfig)' mesa-dri-drivers mesa-libEGL dejavu-sans-fonts \
+            'pkgconfig(fontconfig)' 'pkgconfig(dbus-1)' mesa-dri-drivers mesa-libEGL dejavu-sans-fonts \
             xorg-x11-server-Xvfb xauth diffutils
       - uses: actions/checkout@v7
       - run: make -j$(nproc)

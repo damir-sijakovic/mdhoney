@@ -33,7 +33,7 @@ endef
 CFLAGS   ?= -O3 -DNDEBUG
 CXXFLAGS ?= -O3 -DNDEBUG
 PKG_CONFIG ?= pkg-config
-PKGS := glfw3 glesv2 fontconfig
+PKGS := glfw3 glesv2 fontconfig dbus-1
 
 LITEHTML := third_party/litehtml
 GUMBO    := $(LITEHTML)/src/gumbo/src

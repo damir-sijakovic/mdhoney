@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0] - 2026-12-29
+
+### Added
+
+- A System theme that follows the desktop's light/dark setting. It is the default.
+- `--light` and `--system` options.
+
+### Changed
+
+- What you choose in the right-click menu is remembered: the theme and Grayscale. So is the
+  theme set with `t`.
+- Emoji in a document's heading are left out of the window title.
+- Building now needs the D-Bus development package.
+
 ## [0.6.0] - 2026-12-29
 
 The first numbered version.
@@ -24,4 +38,5 @@ The first numbered version.
 
 - A crash when `--zoom` or `--scroll` was given something other than a number.
 
+[0.7.0]: https://github.com/damir-sijakovic/mdhoney/releases/tag/v0.7.0
 [0.6.0]: https://github.com/damir-sijakovic/mdhoney/releases/tag/v0.6.0

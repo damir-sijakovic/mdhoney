@@ -13,18 +13,20 @@ leak fixes.
 ## Build
 
 You need GNU Make, pkg-config, a C++17 compiler, and the development packages for GLFW,
-OpenGL ES and fontconfig.
+OpenGL ES, fontconfig and D-Bus.
 
 On Debian or Ubuntu:
 
 ```sh
-sudo apt install make pkg-config g++ libglfw3-dev libgles-dev libfontconfig-dev
+sudo apt install make pkg-config g++ libglfw3-dev libgles-dev libfontconfig-dev \
+    libdbus-1-dev
 ```
 
 On Fedora:
 
 ```sh
-sudo dnf install make gcc-c++ 'pkgconfig(glfw3)' 'pkgconfig(glesv2)' 'pkgconfig(fontconfig)'
+sudo dnf install make gcc-c++ 'pkgconfig(glfw3)' 'pkgconfig(glesv2)' 'pkgconfig(fontconfig)' \
+    'pkgconfig(dbus-1)'
 ```
 
 Then:
@@ -80,8 +82,8 @@ To release a new version, update `VERSION`, `CHANGELOG.md` and the `<releases>` 
 ## Usage
 
 ```
-mdhoney [file.md[#heading]] [--dark] [--grayscale] [--serif] [--zoom F] [--find TEXT]
-        [--size WxH] [--scroll PX] [--png out.png]
+mdhoney [file.md[#heading]] [--light|--dark|--system] [--grayscale] [--serif] [--zoom F]
+        [--find TEXT] [--size WxH] [--scroll PX] [--png out.png]
 mdhoney --help | --version
 ```
 
@@ -98,9 +100,9 @@ and exits, which is handy for scripts and tests.
 | Ctrl+F (or F3), then Enter / Shift+Enter | Find in page, next / previous match; Esc closes |
 | Drag / double click / triple click / Shift+click | Select text / a word / a paragraph / extend |
 | Ctrl+C / Ctrl+A | Copy selection / select all |
-| Right click | Menu: Light, Dark, Grayscale |
+| Right click | Menu: Light, Dark, System, Grayscale |
 | Ctrl + / Ctrl − / Ctrl 0, Ctrl+wheel | Zoom in / out / reset |
-| `t` | Light / dark theme |
+| `t` | Light / dark theme (remembered) |
 | `f` | Sans / serif body font |
 | `r` | Reload |
 | `q` | Quit |
@@ -120,7 +122,11 @@ You can also drag the scrollbar.
   can keep it open next to your editor.
 - **Themes:** "honey" light and dark themes, a centred reading column, and zoom that keeps
   your place.
-- **Menu:** right-click opens a small menu with Light, Dark and a Grayscale checkbox.
+- **Menu:** right-click opens a small menu with Light, Dark, System and a Grayscale checkbox.
+  System follows your desktop's light/dark setting, and switches when it does. What you
+  choose here is remembered in `~/.config/mdhoney/settings`. `--light`, `--dark`, `--system` and
+  `--grayscale` apply to one run only. `--png` ignores the remembered choices, so scripts always
+  get the same image.
   Grayscale is done in the NanoVGX shader, so images turn grey too.
 - **Selection and copy:**
   - Drag to select. When you drag past the top or bottom edge, the page scrolls.
@@ -144,6 +150,8 @@ src/textindex.cpp         text runs from the litehtml layout: hit testing, selec
 src/container_nanovg.cpp  litehtml drawing container: fonts, text, boxes, borders, images, gradients
 src/markdown.cpp          md4c -> HTML, heading ids, task list boxes
 src/fonts.cpp             fontconfig font discovery
+src/settings.cpp          remembers what was chosen in the menu
+src/system_theme.cpp      the desktop's light/dark preference, over D-Bus
 src/theme.h               light and dark stylesheets
 samples/                  sample documents
 resources/                app icon, desktop entry, software centre metadata, man page, screenshot
