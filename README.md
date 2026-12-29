@@ -1,6 +1,6 @@
 # mdhoney 🍯
 
-A small, fast Markdown reader for Linux.
+A small, fast Markdown reader for Linux. No Electron, no web view.
 
 Markdown is converted to HTML by [md4c](https://github.com/mity/md4c), laid out by
 [litehtml](https://github.com/litehtml/litehtml), and drawn by
@@ -8,29 +8,81 @@ Markdown is converted to HTML by [md4c](https://github.com/mity/md4c), laid out 
 [NanoVG](https://github.com/memononen/nanovg) with multi-stop gradients, a grayscale mode and
 leak fixes.
 
+![mdhoney in the light and dark themes](resources/screenshot.png)
+
 ## Build
 
-You need CMake, a C++17 compiler, and the development packages for GLFW, OpenGL ES and
-fontconfig. On Debian or Ubuntu:
+You need GNU Make, pkg-config, a C++17 compiler, and the development packages for GLFW,
+OpenGL ES and fontconfig.
+
+On Debian or Ubuntu:
 
 ```sh
-sudo apt install cmake g++ libglfw3-dev libgles-dev libfontconfig-dev
+sudo apt install make pkg-config g++ libglfw3-dev libgles-dev libfontconfig-dev
+```
+
+On Fedora:
+
+```sh
+sudo dnf install make gcc-c++ 'pkgconfig(glfw3)' 'pkgconfig(glesv2)' 'pkgconfig(fontconfig)'
 ```
 
 Then:
 
 ```sh
-cmake -S . -B build && cmake --build build -j
+make -j$(nproc)
 ./build/mdhoney samples/sample.md
 ```
 
 All other dependencies are included in `third_party/`, so a fresh clone builds as is.
+`make clean` removes the build output.
+
+`make check` runs the tests: it checks the command line options and renders the samples. Without a
+display it uses `xvfb-run`. GitHub runs the same tests on Ubuntu and Fedora for every push to `main`
+and every pull request.
+
+## Install
+
+Build first, then:
+
+```sh
+make install         # for you only, in ~/.local
+sudo make install    # for all users, in /usr/local
+```
+
+This installs the program, a man page (`man mdhoney`), and a desktop entry with an icon, so
+mdhoney appears in your applications menu and under "Open with" for Markdown files.
+
+Set `PREFIX` to install somewhere else. To uninstall, run `make uninstall` with the same `sudo`
+or `PREFIX` you installed with.
+
+Keep the source folder if you can: a copy installed this way loads its last-resort fonts from
+there when no system fonts are found. The packages below include their own copy.
+
+## Packages
+
+Both scripts write to `packages/` and take the version from the `VERSION` file.
+
+| Script | Makes | Needs |
+|---|---|---|
+| `./generate-deb.sh` | `.deb` for Debian and Ubuntu | the build packages above and `dpkg-dev` |
+| `./generate-rpm.sh` | `.rpm` for Fedora | podman or docker, or `rpm-build` on Fedora itself |
+
+- **Compatibility:** a package needs a system at least as new as the one it was built on. The RPM
+  is built in a container of the latest Fedora. To target an older release, set the image:
+  `RPM_IMAGE=registry.fedoraproject.org/fedora:<release> ./generate-rpm.sh`.
+- **Maintainer:** the `.deb` stores your git name and email. Set `DEB_MAINTAINER="Name <email>"`
+  to use something else.
+
+To release a new version, update `VERSION`, `CHANGELOG.md` and the `<releases>` list in
+`resources/io.github.damir_sijakovic.mdhoney.metainfo.xml`. `make check` fails if they don't match.
 
 ## Usage
 
 ```
 mdhoney [file.md[#heading]] [--dark] [--grayscale] [--serif] [--zoom F] [--find TEXT]
         [--size WxH] [--scroll PX] [--png out.png]
+mdhoney --help | --version
 ```
 
 With no file, mdhoney shows a welcome page with the key list. You can also drop a file onto the
@@ -94,6 +146,12 @@ src/markdown.cpp          md4c -> HTML, heading ids, task list boxes
 src/fonts.cpp             fontconfig font discovery
 src/theme.h               light and dark stylesheets
 samples/                  sample documents
+resources/                app icon, desktop entry, software centre metadata, man page, screenshot
+tests/                    smoke tests, run by "make check"
+Makefile                  build and install
+generate-deb.sh           makes the Debian/Ubuntu package
+generate-rpm.sh           makes the Fedora package
+VERSION                   version number for the packages and man page
 third_party/md4c          md4c 0.5.2, unmodified
 third_party/litehtml      litehtml, unmodified
 third_party/nanovgx       NanoVGX, our NanoVG fork (see its README)
@@ -148,5 +206,8 @@ mdhoney is released under the MIT licence, see [LICENSE](LICENSE). That covers t
 |---|---|---|
 | md4c | MIT | `third_party/md4c/LICENSE.md` |
 | litehtml | BSD 3-clause | `third_party/litehtml/LICENSE` |
+| gumbo (part of litehtml) | Apache 2.0 | `third_party/litehtml/src/gumbo/LICENSE` |
 | NanoVG / NanoVGX | zlib (NanoVGX is marked as an altered version) | `third_party/nanovgx/LICENSE.txt` |
 | Roboto fonts (fallback only) | SIL Open Font License | `third_party/nanovgx/example/LICENSE_OFL.txt` |
+
+The app icon (`resources/icon.svg`) is in the public domain.

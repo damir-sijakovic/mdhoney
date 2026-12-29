@@ -6,6 +6,7 @@
 #include <cmath>
 #include <csignal>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <memory>
@@ -1449,19 +1450,52 @@ bool autoscroll_selection(app_t& app)
 }
 } // namespace
 
+static const char* USAGE =
+    "usage: mdhoney [file.md[#heading]] [--dark] [--grayscale] [--serif] [--zoom F] [--find TEXT]\n"
+    "               [--size WxH] [--scroll PX] [--png out.png]\n"
+    "       mdhoney --help | --version\n";
+
+static int usage_error(const std::string& message)
+{
+    fprintf(stderr, "mdhoney: %s\n%s", message.c_str(), USAGE);
+    return 2;
+}
+
+// The whole text must be a finite number.
+static bool parse_float(const std::string& text, float& out)
+{
+    char* end   = nullptr;
+    float value = std::strtof(text.c_str(), &end);
+    if(end == text.c_str() || *end != '\0' || !std::isfinite(value))
+    {
+        return false;
+    }
+    out = value;
+    return true;
+}
+
 int main(int argc, char** argv)
 {
     app_t       app;
     std::string file, png, find;
     int         width = 900, height = 1000;
     float       start_scroll = 0;
+    int         exit_code    = 0;
 
     for(int i = 1; i < argc; i++)
     {
         std::string a = argv[i];
-        if(a == "--png" && i + 1 < argc)
+
+        bool takes_value = a == "--png" || a == "--zoom" || a == "--find" || a == "--size" || a == "--scroll";
+        if(takes_value && i + 1 >= argc)
         {
-            png = argv[++i];
+            return usage_error(a + " needs a value");
+        }
+        std::string value = takes_value ? argv[++i] : "";
+
+        if(a == "--png")
+        {
+            png = value;
         } else if(a == "--dark")
         {
             app.dark = true;
@@ -1471,23 +1505,40 @@ int main(int argc, char** argv)
         } else if(a == "--serif")
         {
             app.serif = true;
-        } else if(a == "--zoom" && i + 1 < argc)
+        } else if(a == "--zoom")
         {
-            app.zoom = std::clamp(std::stof(argv[++i]), 0.5f, 3.0f);
-        } else if(a == "--find" && i + 1 < argc)
+            if(!parse_float(value, app.zoom))
+            {
+                return usage_error("--zoom needs a number, not '" + value + "'");
+            }
+            app.zoom = std::clamp(app.zoom, 0.5f, 3.0f);
+        } else if(a == "--find")
         {
-            find = argv[++i];
-        } else if(a == "--size" && i + 1 < argc)
+            find = value;
+        } else if(a == "--size")
         {
-            sscanf(argv[++i], "%dx%d", &width, &height);
-        } else if(a == "--scroll" && i + 1 < argc)
+            char rest;
+            if(sscanf(value.c_str(), "%dx%d%c", &width, &height, &rest) != 2 || width <= 0 || height <= 0)
+            {
+                return usage_error("--size needs a size like 900x1000, not '" + value + "'");
+            }
+        } else if(a == "--scroll")
         {
-            start_scroll = std::stof(argv[++i]);
+            if(!parse_float(value, start_scroll))
+            {
+                return usage_error("--scroll needs a number, not '" + value + "'");
+            }
         } else if(a == "-h" || a == "--help")
         {
-            printf("usage: mdhoney [file.md[#heading]] [--dark] [--grayscale] [--serif] [--zoom F] [--find TEXT]\n"
-                   "               [--size WxH] [--scroll PX] [--png out.png]\n");
+            printf("%s", USAGE);
             return 0;
+        } else if(a == "-V" || a == "--version")
+        {
+            printf("mdhoney %s\n", MDHONEY_VERSION);
+            return 0;
+        } else if(a.size() > 1 && a[0] == '-')
+        {
+            return usage_error("unknown option " + a);
         } else
         {
             file = a;
@@ -1504,6 +1555,10 @@ int main(int argc, char** argv)
     glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
+#ifdef GLFW_WAYLAND_APP_ID
+    // GLFW 3.4+: lets Wayland desktops match the window to mdhoney.desktop and its icon.
+    glfwWindowHintString(GLFW_WAYLAND_APP_ID, "mdhoney");
+#endif
     if(!png.empty())
     {
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
@@ -1640,6 +1695,7 @@ int main(int argc, char** argv)
             {
                 bool ok = save_png(png, fb_w, fb_h);
                 printf("%s %s (%dx%d)\n", ok ? "saved" : "failed to save", png.c_str(), fb_w, fb_h);
+                exit_code = ok ? 0 : 1;
                 break;
             }
             glfwSwapBuffers(app.window);
@@ -1661,5 +1717,5 @@ int main(int argc, char** argv)
     nvgDeleteGLES3(app.vg);
     release_system_fonts();
     glfwTerminate();
-    return 0;
+    return exit_code;
 }

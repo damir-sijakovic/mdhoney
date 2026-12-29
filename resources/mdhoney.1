@@ -1,0 +1,156 @@
+.\" @VERSION@ is filled in from the VERSION file by "make install".
+.TH MDHONEY 1 2026-12-29 "mdhoney @VERSION@" "User Commands"
+.SH NAME
+mdhoney \- small, fast Markdown reader
+.SH SYNOPSIS
+.B mdhoney
+.RI [ file\fR[\fB#\fIheading\fR]]
+.RB [ \-\-dark ]
+.RB [ \-\-grayscale ]
+.RB [ \-\-serif ]
+.RB [ \-\-zoom
+.IR factor ]
+.RB [ \-\-find
+.IR text ]
+.RB [ \-\-size
+.IR W\fBx\fIH ]
+.RB [ \-\-scroll
+.IR px ]
+.RB [ \-\-png
+.IR out.png ]
+.SH DESCRIPTION
+.B mdhoney
+displays a Markdown file in a window.
+It supports CommonMark plus the GitHub extensions for tables, task lists,
+strikethrough and autolinks.
+.PP
+With no
+.IR file ,
+it shows a welcome page with the list of keys.
+A file can also be dropped onto the window.
+With
+.BI # heading
+after the file name, the file opens at that heading.
+.PP
+The file reloads when it changes on disk, keeping the scroll position.
+.PP
+Links to headings and to other Markdown files open in
+.BR mdhoney .
+Web links and other files open with
+.BR xdg\-open (1).
+.SH OPTIONS
+.TP
+.B \-\-dark
+Start with the dark theme.
+.TP
+.B \-\-grayscale
+Draw everything in shades of grey, including images.
+.TP
+.B \-\-serif
+Use a serif font for body text.
+.TP
+.BI \-\-zoom " factor"
+Set the zoom, from 0.5 to 3.0.
+The default is 1.0.
+.TP
+.BI \-\-find " text"
+Open the find bar and search for
+.IR text .
+.TP
+.BI \-\-size " W\fBx\fIH"
+Set the window size.
+The default is 900x1000.
+.TP
+.BI \-\-scroll " px"
+Start scrolled down by
+.I px
+pixels.
+Ignored if
+.BI # heading
+is given and found.
+.TP
+.BI \-\-png " out.png"
+Render one frame to a PNG image and exit, without showing a window.
+A graphical session is still needed.
+.TP
+.BR \-h ", " \-\-help
+Print a usage summary and exit.
+.TP
+.BR \-V ", " \-\-version
+Print the version and exit.
+.SH KEYS
+.TP
+.BR Space ", " PgDn
+Page down.
+.TP
+.BR Shift+Space ", " PgUp
+Page up.
+.TP
+.BR Down ", " j " / " Up ", " k
+Scroll down / up.
+.TP
+.BR Home ", " g " / " End ", " G
+Go to the top / bottom.
+.TP
+.BR Backspace ", " Alt+Left " / " Alt+Right
+Go back / forward in the history.
+.TP
+.BR Ctrl+F ", " F3
+Find in page.
+.B Enter
+and
+.B Shift+Enter
+go to the next and previous match.
+.TP
+.BR Ctrl+C " / " Ctrl+A
+Copy the selection / select all.
+.TP
+.BR Ctrl++ " / " Ctrl+\- " / " Ctrl+0
+Zoom in / out / reset.
+.TP
+.B t
+Switch between the light and dark themes.
+.TP
+.B f
+Switch between the sans and serif body fonts.
+.TP
+.B r
+Reload the file.
+.TP
+.B Esc
+Close the menu or find bar, clear the selection, or quit.
+.TP
+.B q
+Quit.
+.SH EXIT STATUS
+.TP
+.B 0
+Normal exit.
+.TP
+.B 1
+The window or its OpenGL ES 3.0 context could not be created, or the
+.B \-\-png
+image could not be written.
+.TP
+.B 2
+An option was not recognised, or its value was missing or invalid.
+.SH EXAMPLES
+Open a file at a heading:
+.PP
+.RS
+.EX
+mdhoney 'README.md#build'
+.EE
+.RE
+.PP
+Render a page to an image with the dark theme:
+.PP
+.RS
+.EX
+mdhoney notes.md \-\-dark \-\-size 900x1200 \-\-png notes.png
+.EE
+.RE
+.SH SEE ALSO
+.BR xdg\-open (1)
+.PP
+Project page: https://github.com/damir\-sijakovic/mdhoney

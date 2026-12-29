@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Smoke tests: option handling, and rendering the samples to images.
+# Usage: tests/check.sh path/to/mdhoney   (or "make check")
+# Rendering needs a display. Without one, the tests start a virtual one with xvfb-run.
+set -uo pipefail
+bin=$(readlink -f "$1")
+cd "$(dirname "$(readlink -f "$0")")/.."
+
+if [[ -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
+    command -v xvfb-run >/dev/null || { echo "check.sh: no display, and xvfb-run not found" >&2; exit 1; }
+    exec xvfb-run -a -s "-screen 0 1280x1024x24" "$0" "$bin"
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+failed=0
+pass() { echo "ok    $1"; }
+fail() { echo "FAIL  $1"; sed 's/^/      /' "$tmp/log"; failed=1; }
+
+# expect <description> <exit code> <text in output> <arguments...>
+expect() {
+    local what=$1 code=$2 text=$3 got=0
+    shift 3
+    timeout 30 "$bin" "$@" >"$tmp/log" 2>&1 || got=$?
+    if [[ $got == "$code" ]] && grep -qF -- "$text" "$tmp/log"; then pass "$what"; else
+        echo "exit code $got, expected $code" >>"$tmp/log"
+        fail "$what"
+    fi
+}
+
+# render <name> <arguments...>: must write a PNG that isn't blank (a blank page compresses to very little).
+render() {
+    local name=$1 got=0 out=$tmp/$1.png
+    shift
+    timeout 30 "$bin" "$@" --size 600x800 --png "$out" >"$tmp/log" 2>&1 || got=$?
+    if [[ $got == 0 && $(head -c 8 "$out" 2>/dev/null | od -An -tx1 | tr -d ' \n') == 89504e470d0a1a0a \
+          && $(stat -c %s "$out") -gt 8000 ]]; then pass "render $name"; else
+        echo "exit code $got" >>"$tmp/log"
+        fail "render $name"
+    fi
+}
+
+version=$(cat VERSION)
+: >"$tmp/log"
+if grep -qF "## [$version]" CHANGELOG.md; then pass "changelog has $version"; else fail "changelog has $version"; fi
+if grep -qF "<release version=\"$version\"" resources/*.metainfo.xml; then pass "metainfo has $version"; else
+    fail "metainfo has $version"; fi
+
+expect "--version" 0 "mdhoney $version" --version
+expect "--help" 0 "usage: mdhoney" --help
+expect "bad --zoom" 2 "--zoom" --zoom abc
+expect "trailing junk in --zoom" 2 "--zoom" --zoom 1.5x
+expect "bad --scroll" 2 "--scroll" --scroll abc
+expect "bad --size" 2 "--size" --size 900
+expect "negative --size" 2 "--size" --size -5x100
+expect "missing value" 2 "needs a value" --zoom
+expect "unknown option" 2 "unknown option" --drak
+expect "unwritable --png" 1 "failed to save" --png "$tmp/no/such/dir/x.png"
+
+render welcome
+render sample samples/sample.md
+render second samples/second.md
+render dark samples/sample.md --dark
+render grayscale samples/sample.md --grayscale
+render serif-zoom samples/sample.md --serif --zoom 1.5
+render heading "samples/sample.md#tables"
+render find samples/sample.md --find honey
+
+# Options and positions must have a visible effect.
+for name in dark grayscale serif-zoom heading find; do
+    if [[ -f $tmp/$name.png ]] && ! cmp -s "$tmp/sample.png" "$tmp/$name.png"; then
+        pass "$name differs from plain"; else fail "$name differs from plain"; fi
+done
+
+if [[ $failed == 0 ]]; then echo "All tests passed."; else echo "Some tests failed."; fi
+exit $failed

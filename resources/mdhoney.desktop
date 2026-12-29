@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=mdhoney
+GenericName=Markdown Reader
+Comment=Read Markdown files
+Exec=mdhoney %f
+Icon=mdhoney
+Terminal=false
+Categories=Utility;Viewer;
+MimeType=text/markdown;
+Keywords=markdown;md;reader;viewer;
+StartupWMClass=mdhoney

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.damir_sijakovic.mdhoney</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>mdhoney</name>
+  <summary>Read Markdown files</summary>
+  <developer id="io.github.damir_sijakovic">
+    <name>Damir Sijakovic</name>
+  </developer>
+  <description>
+    <p>mdhoney is a small, fast Markdown reader. It opens a file in a clean, centred column that is easy to read.</p>
+    <ul>
+      <li>GitHub-style tables, task lists, strikethrough and links</li>
+      <li>Reloads the file when it changes, so it can sit next to your editor</li>
+      <li>Light, dark and grayscale display</li>
+      <li>Find in page, text selection and copy</li>
+      <li>Follows links between Markdown files, with back and forward history</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">mdhoney.desktop</launchable>
+  <url type="homepage">https://github.com/damir-sijakovic/mdhoney</url>
+  <url type="bugtracker">https://github.com/damir-sijakovic/mdhoney/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The sample page in the light and dark themes</caption>
+      <image>https://raw.githubusercontent.com/damir-sijakovic/mdhoney/main/resources/screenshot.png</image>
+    </screenshot>
+  </screenshots>
+  <provides>
+    <binary>mdhoney</binary>
+    <mediatype>text/markdown</mediatype>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.6.0" date="2026-12-29"/>
+  </releases>
+</component>

@@ -47,13 +47,13 @@ doc->draw(0, 0, -scroll, &clip);
 ```
 
 ```sh
-cmake -S . -B build && cmake --build build -j
+make -j$(nproc)
 ./build/mdhoney samples/sample.md
 ```
 
 ## Images
 
-![A jellyfish](images/jellyfish.jpg)
+![A bee](images/bee.png)
 
 ---
 
