@@ -66,7 +66,7 @@ Architecture: $arch
 Maintainer: $maintainer
 Installed-Size: $size
 Depends: $depends
-Recommends: xdg-utils, fonts-dejavu-core
+Recommends: xdg-utils, curl, fonts-dejavu-core
 Suggests: fonts-noto-cjk
 Section: text
 Priority: optional

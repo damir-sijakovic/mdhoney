@@ -82,8 +82,8 @@ To release a new version, update `VERSION`, `CHANGELOG.md` and the `<releases>` 
 ## Usage
 
 ```
-mdhoney [file.md[#heading]] [--light|--dark|--system] [--grayscale] [--serif] [--zoom F]
-        [--find TEXT] [--size WxH] [--scroll PX] [--png out.png]
+mdhoney [file.md[#heading]] [--light|--dark|--system] [--grayscale] [--serif]
+        [--web-images|--no-web-images] [--zoom F] [--find TEXT] [--size WxH] [--scroll PX] [--png out.png]
 mdhoney --help | --version
 ```
 
@@ -100,7 +100,7 @@ and exits, which is handy for scripts and tests.
 | Ctrl+F (or F3), then Enter / Shift+Enter | Find in page, next / previous match; Esc closes |
 | Drag / double click / triple click / Shift+click | Select text / a word / a paragraph / extend |
 | Ctrl+C / Ctrl+A | Copy selection / select all |
-| Right click | Menu: Light, Dark, System, Grayscale |
+| Right click | Menu: Light, Dark, System, Grayscale, Load web images |
 | Ctrl + / Ctrl − / Ctrl 0, Ctrl+wheel | Zoom in / out / reset |
 | `t` | Light / dark theme (remembered) |
 | `f` | Sans / serif body font |
@@ -122,10 +122,11 @@ You can also drag the scrollbar.
   can keep it open next to your editor.
 - **Themes:** "honey" light and dark themes, a centred reading column, and zoom that keeps
   your place.
-- **Menu:** right-click opens a small menu with Light, Dark, System and a Grayscale checkbox.
+- **Menu:** right-click opens a small menu with Light, Dark, System, Grayscale and Load web
+  images.
   System follows your desktop's light/dark setting, and switches when it does. What you
-  choose here is remembered in `~/.config/mdhoney/settings`. `--light`, `--dark`, `--system` and
-  `--grayscale` apply to one run only. `--png` ignores the remembered choices, so scripts always
+  choose here is remembered in `~/.config/mdhoney/settings`. `--light`, `--dark`, `--system`,
+  `--grayscale`, `--web-images` and `--no-web-images` apply to one run only. `--png` ignores the remembered choices, so scripts always
   get the same image.
   Grayscale is done in the NanoVGX shader, so images turn grey too.
 - **Selection and copy:**
@@ -140,7 +141,15 @@ You can also drag the scrollbar.
   the starting search.
 - **Fonts:** your system fonts through fontconfig, with automatic fallback fonts for symbols
   and CJK text. Monitor scaling is taken into account.
-- **Images:** local images, with paths relative to the Markdown file.
+- **Images:** local images, with paths relative to the Markdown file, and images from the web.
+  - Web images download in the background with `curl`, with a spinner in their place until they
+    arrive. They go into a private folder in `/tmp`, which is deleted when mdhoney closes.
+  - If a download fails, a box with "Can't download image" takes its place, linked to the image.
+  - Other images that can't be shown are replaced by their alt text: missing files, formats mdhoney
+    can't read, and web images when they are turned off.
+  - The server of a web image can see your IP address and when you opened the page. To stop that,
+    turn off "Load web images" in the right-click menu.
+  - With `--png`, web images are only loaded if you add `--web-images`.
 
 ## Project layout
 
@@ -151,6 +160,7 @@ src/container_nanovg.cpp  litehtml drawing container: fonts, text, boxes, border
 src/markdown.cpp          md4c -> HTML, heading ids, task list boxes
 src/fonts.cpp             fontconfig font discovery
 src/settings.cpp          remembers what was chosen in the menu
+src/web_images.cpp        downloads images from the web
 src/system_theme.cpp      the desktop's light/dark preference, over D-Bus
 src/theme.h               light and dark stylesheets
 samples/                  sample documents
@@ -200,7 +210,7 @@ with the same font NanoVGX draws it with.
 ## Not supported yet
 
 - **Syntax highlighting in code blocks.**
-- **Remote images:** `http(s)` images aren't downloaded.
+- **SVG and WebP images**, which includes most README badges. Their alt text is shown.
 - **Colour emoji:** the font rasteriser (stb_truetype) can't draw colour glyphs.
 - **Complex scripts:** no text shaping, so Arabic and Indic scripts don't render correctly.
 - **Wide code lines** wrap instead of scrolling sideways.

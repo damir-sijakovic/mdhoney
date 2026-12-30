@@ -42,6 +42,11 @@ class text_index
     text_range block_at(const text_pos& p) const; // the paragraph/block at p
     text_range all() const;
 
+    // The first run that starts at or below y, and its position and text. -1 if there is none.
+    int                run_below(float y) const;
+    float              run_y(int run) const { return m_runs[run].y; }
+    const std::string& run_text(int run) const { return m_runs[run].text; }
+
     // Text between two positions (in any order), with line breaks between blocks.
     std::string text(text_pos a, text_pos b) const;
     // Highlight rectangles in document coordinates.

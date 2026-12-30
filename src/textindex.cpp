@@ -369,3 +369,15 @@ std::vector<text_range> text_index::find(const std::string& query) const
     }
     return out;
 }
+
+int text_index::run_below(float y) const
+{
+    for(size_t i = 0; i < m_runs.size(); i++)
+    {
+        if(m_runs[i].y >= y)
+        {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}

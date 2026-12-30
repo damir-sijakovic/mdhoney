@@ -42,6 +42,7 @@ BuildRequires:  pkgconfig(fontconfig)
 BuildRequires:  pkgconfig(dbus-1)
 Requires:       hicolor-icon-theme
 Recommends:     xdg-utils
+Recommends:     curl
 Recommends:     dejavu-sans-fonts
 Suggests:       google-noto-sans-cjk-vf-fonts
 

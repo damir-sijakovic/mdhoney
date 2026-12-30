@@ -1,7 +1,7 @@
 // mdhoney: a Markdown reader. md4c -> HTML -> litehtml layout -> NanoVGX -> OpenGL ES 3.
 //
-//   mdhoney [file.md[#heading]] [--light|--dark|--system] [--grayscale] [--serif] [--zoom F]
-//           [--find TEXT] [--size WxH] [--scroll PX] [--png out.png]
+//   mdhoney [file.md[#heading]] [--light|--dark|--system] [--grayscale] [--serif]
+//           [--web-images|--no-web-images] [--zoom F] [--find TEXT] [--size WxH] [--scroll PX] [--png out.png]
 #include <algorithm>
 #include <cmath>
 #include <csignal>
@@ -57,7 +57,7 @@ Drop a `.md` file on this window, or start it with `mdhoney file.md`.
 | <kbd>Ctrl+F</kbd>, then <kbd>Enter</kbd> / <kbd>Shift+Enter</kbd> | Find in page, next / previous |
 | <kbd>Ctrl+C</kbd> / <kbd>Ctrl+A</kbd> | Copy selection / select all |
 | <kbd>Ctrl +</kbd> / <kbd>Ctrl −</kbd> / <kbd>Ctrl 0</kbd> | Zoom in / out / reset (or Ctrl+wheel) |
-| Right click | Menu: light, dark, system, grayscale |
+| Right click | Menu: light, dark, system, grayscale, load web images |
 | <kbd>t</kbd> | Light / dark theme (remembered) |
 | <kbd>f</kbd> | Sans / serif body font |
 | <kbd>r</kbd> | Reload (files also reload automatically when they change) |
@@ -88,6 +88,7 @@ enum menu_entry
     MENU_SYSTEM,
     MENU_SEPARATOR,
     MENU_GRAYSCALE,
+    MENU_WEB_IMAGES,
     MENU_COUNT
 };
 
@@ -254,9 +255,18 @@ float scroll_px(const app_t& app)
 // Rebuilds the litehtml document from the converted page (theme, zoom or font changes).
 void build_document(app_t& app)
 {
-    std::string html = "<!DOCTYPE html><html><head><style>" + theme_css(theme(app), font_px(app), app.serif) +
-                       "</style></head><body><article>" + app.page.html + "</article></body></html>";
     app.container->set_base_dir(app.path.empty() ? "." : dir_of(app.path));
+    const auto& t = theme(app);
+    app.container->set_placeholder(hex_color(t.code_bg), hex_color(t.rule), hex_color(t.quote_bar), hex_color(t.muted),
+                                   app.ui_scale);
+    std::string body = arrange_images(app.page.html, [&app](const std::string& src) {
+        auto status = app.container->status_of_image(src);
+        return status == container_nanovg::image_status::none     ? image_view::alt
+               : status == container_nanovg::image_status::failed ? image_view::link
+                                                                  : image_view::show;
+    });
+    std::string html = "<!DOCTYPE html><html><head><style>" + theme_css(theme(app), font_px(app), app.serif) +
+                       "</style></head><body><article>" + body + "</article></body></html>";
     app.index.clear();
     app.doc      = litehtml::document::createFromString(html, app.container);
     app.layout_w = -1;
@@ -324,6 +334,7 @@ void load(app_t& app, const std::string& path)
     {
         app.markdown = "# Can't open file\n\n`" + path + "`\n\nPress <kbd>Backspace</kbd> to go back.";
     }
+    app.container->web().forget_failed();
     app.mtime = file_mtime(path);
     app.page  = markdown_to_html(app.markdown);
     clear_selection(app); // the text changed, old positions mean nothing
@@ -464,6 +475,47 @@ void rebuild_keep_position(app_t& app)
     build_document(app);
     ensure_layout(app);
     scroll_to(app, ratio * doc_height(app), false);
+}
+
+void update_hover(app_t& app);
+
+// Images appeared, or gave way to their alt text: lays the page out again without moving what is being read.
+void rebuild_for_images(app_t& app)
+{
+    int         count = app.index.run_count();
+    int         run   = app.scroll > 0 ? app.index.run_below(app.scroll) : -1;
+    float       old_y = run >= 0 ? app.index.run_y(run) : 0;
+    std::string text  = run >= 0 ? app.index.run_text(run) : "";
+    float       ahead = app.target - app.scroll; // smooth scrolling still to do
+
+    build_document(app);
+    ensure_layout(app);
+    int added = app.index.run_count() - count;
+    if(added != 0)
+    {
+        clear_selection(app); // alt text came or went, so old positions mean something else
+        if(app.find_open && !app.find_query.empty())
+        {
+            run_find(app, false);
+        }
+    }
+    // The same text is now either as far from the start as before, or as far from the end.
+    for(int same : {run + added, run})
+    {
+        if(run >= 0 && same >= 0 && same < app.index.run_count() && app.index.run_text(same) == text)
+        {
+            scroll_to(app, app.scroll + app.index.run_y(same) - old_y, false);
+            app.target = std::clamp(app.scroll + ahead, 0.0f, max_scroll(app));
+            break;
+        }
+    }
+    update_hover(app);
+}
+
+void set_web_images(app_t& app, bool on)
+{
+    app.container->web().enable(on);
+    rebuild_for_images(app);
 }
 
 void navigate(app_t& app, const std::string& path, const std::string& anchor)
@@ -766,6 +818,11 @@ void activate_menu(app_t& app, int item)
         app.saved.grayscale = app.grayscale;
         save_settings(app.saved);
         break;
+    case MENU_WEB_IMAGES:
+        app.saved.web_images = !app.container->web().enabled();
+        save_settings(app.saved);
+        set_web_images(app, app.saved.web_images);
+        break;
     default:
         break;
     }
@@ -900,7 +957,7 @@ void draw_menu(app_t& app)
     rect_t m = menu_rect(app);
     draw_panel(app, m, 8 * s);
 
-    const char* labels[MENU_COUNT] = {"Light", "Dark", "System", nullptr, "Grayscale"};
+    const char* labels[MENU_COUNT] = {"Light", "Dark", "System", nullptr, "Grayscale", "Load web images"};
     nvgFontFace(app.vg, "sans-serif");
     nvgFontSize(app.vg, 14.5f * s);
     nvgTextAlign(app.vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
@@ -923,13 +980,13 @@ void draw_menu(app_t& app)
             nvgFill(app.vg);
         }
         float cx = r.x + 16 * s, cy = r.y + r.h / 2;
-        if(i == MENU_GRAYSCALE)
+        if(i == MENU_GRAYSCALE || i == MENU_WEB_IMAGES)
         {
             // Checkbox
             float b = 13 * s;
             nvgBeginPath(app.vg);
             nvgRoundedRect(app.vg, cx - b / 2, cy - b / 2, b, b, 3 * s);
-            if(app.grayscale)
+            if(i == MENU_GRAYSCALE ? app.grayscale : app.container->web().enabled())
             {
                 nvgFillColor(app.vg, c.accent);
                 nvgFill(app.vg);
@@ -1513,9 +1570,12 @@ bool autoscroll_selection(app_t& app)
 }
 } // namespace
 
+// Set by Ctrl+C and the like, to clean up before leaving.
+static volatile std::sig_atomic_t stop_signal = 0;
+
 static const char* USAGE =
-    "usage: mdhoney [file.md[#heading]] [--light|--dark|--system] [--grayscale] [--serif] [--zoom F]\n"
-    "               [--find TEXT] [--size WxH] [--scroll PX] [--png out.png]\n"
+    "usage: mdhoney [file.md[#heading]] [--light|--dark|--system] [--grayscale] [--serif]\n"
+    "               [--web-images|--no-web-images] [--zoom F] [--find TEXT] [--size WxH] [--scroll PX] [--png out.png]\n"
     "       mdhoney --help | --version\n";
 
 static int usage_error(const std::string& message)
@@ -1545,6 +1605,8 @@ int main(int argc, char** argv)
     float       start_scroll = 0;
     int         exit_code    = 0;
     bool        mode_given   = false;
+    bool        web_images   = true;
+    bool        web_given    = false;
 
     for(int i = 1; i < argc; i++)
     {
@@ -1570,6 +1632,10 @@ int main(int argc, char** argv)
         } else if(a == "--serif")
         {
             app.serif = true;
+        } else if(a == "--web-images" || a == "--no-web-images")
+        {
+            web_images = a == "--web-images";
+            web_given  = true;
         } else if(a == "--zoom")
         {
             if(!parse_float(value, app.zoom))
@@ -1616,6 +1682,10 @@ int main(int argc, char** argv)
         app.saved     = load_settings();
         app.mode      = mode_given ? app.mode : app.saved.theme;
         app.grayscale = app.grayscale || app.saved.grayscale;
+        web_images    = web_given ? web_images : app.saved.web_images;
+    } else if(!web_given)
+    {
+        web_images = false;
     }
     if(png.empty() || app.mode == theme_mode::system)
     {
@@ -1623,6 +1693,10 @@ int main(int argc, char** argv)
     }
     app.dark = app.mode == theme_mode::system ? app.desktop.dark() : app.mode == theme_mode::dark;
 
+    for(int sig : {SIGINT, SIGTERM, SIGHUP})
+    {
+        signal(sig, [](int) { stop_signal = 1; });
+    }
     signal(SIGCHLD, SIG_IGN); // don't leave zombie xdg-open processes
 
     if(!glfwInit())
@@ -1677,6 +1751,7 @@ int main(int argc, char** argv)
     }
     container.on_link = [&app](const std::string& url) { app.pending_link = url; };
     app.container     = &container;
+    container.web().enable(web_images);
     app.hand          = glfwCreateStandardCursor(GLFW_HAND_CURSOR);
     app.ibeam         = glfwCreateStandardCursor(GLFW_IBEAM_CURSOR);
 
@@ -1713,14 +1788,14 @@ int main(int argc, char** argv)
     }
 
     double last_check = glfwGetTime();
-    while(!glfwWindowShouldClose(app.window))
+    while(!glfwWindowShouldClose(app.window) && !stop_signal)
     {
         int fb_w, fb_h;
         glfwGetWindowSize(app.window, &app.win_w, &app.win_h);
         glfwGetFramebufferSize(app.window, &fb_w, &fb_h);
         if(app.win_w <= 0 || app.win_h <= 0)
         {
-            glfwWaitEvents();
+            glfwWaitEventsTimeout(0.5);
             continue;
         }
 
@@ -1737,6 +1812,17 @@ int main(int argc, char** argv)
         if(app.desktop.poll())
         {
             apply_mode(app);
+        }
+
+        if(app.container->web().poll())
+        {
+            rebuild_for_images(app);
+        }
+        // An image of the page waits for the pictures in it.
+        if(!png.empty() && app.container->web().busy())
+        {
+            glfwWaitEventsTimeout(0.02);
+            continue;
         }
 
         // Live reload when the file changes on disk.
@@ -1788,9 +1874,14 @@ int main(int argc, char** argv)
         if(animating)
         {
             glfwPollEvents();
+        } else if(app.container->spinning())
+        {
+            app.dirty = true;
+            glfwWaitEventsTimeout(1.0 / 60);
         } else
         {
-            glfwWaitEventsTimeout(0.5);
+            // Off-screen downloads have no spinner to keep the loop going.
+            glfwWaitEventsTimeout(app.container->web().busy() ? 0.1 : 0.5);
         }
     }
 

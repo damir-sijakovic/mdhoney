@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.0] - 2026-12-30
+
+### Added
+
+- Images from the web. They download in the background, with a spinner in their place, into
+  a folder in `/tmp` that is deleted when mdhoney closes. This needs `curl`. "Load web images" in the right-click menu turns it off, and
+  `--web-images` and `--no-web-images` override it for one run. If a download fails, a box
+  with "Can't download image" is shown.
+
+### Changed
+
+- Missing images and formats that can't be shown are replaced by their alt text. Before, they left
+  a gap.
+
 ## [0.7.0] - 2026-12-29
 
 ### Added
@@ -38,5 +52,6 @@ The first numbered version.
 
 - A crash when `--zoom` or `--scroll` was given something other than a number.
 
+[0.8.0]: https://github.com/damir-sijakovic/mdhoney/releases/tag/v0.8.0
 [0.7.0]: https://github.com/damir-sijakovic/mdhoney/releases/tag/v0.7.0
 [0.6.0]: https://github.com/damir-sijakovic/mdhoney/releases/tag/v0.6.0

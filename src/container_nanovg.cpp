@@ -1,7 +1,10 @@
 #include "container_nanovg.h"
 
+#include "stb_image.h"
+
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -141,6 +144,7 @@ void container_nanovg::set_default_font(const std::string& family, float size_px
 
 void container_nanovg::begin_frame(int width, int height)
 {
+    m_spinning = false;
     set_viewport(width, height);
     m_clips.clear();
 }
@@ -470,6 +474,10 @@ std::string container_nanovg::resolve_url(const char* src, const char* baseurl) 
     {
         return s.substr(7);
     }
+    if(web_images::is_web(s))
+    {
+        return s;
+    }
     if(!s.empty() && s[0] == '/')
     {
         return s;
@@ -494,26 +502,123 @@ std::string container_nanovg::resolve_url(const char* src, const char* baseurl) 
 
 container_nanovg::image_t* container_nanovg::get_image(const std::string& path)
 {
+    bool        web  = web_images::is_web(path);
+    std::string file = path;
+    if(web && m_web.request(path, file) != web_images::state::ready)
+    {
+        return nullptr;
+    }
     auto it = m_images.find(path);
     if(it != m_images.end())
     {
         return it->second.id >= 0 ? &it->second : nullptr;
     }
-    image_t img;
-    if(path.rfind("http://", 0) != 0 && path.rfind("https://", 0) != 0)
+    // Look at the size first: a small file can claim to be a picture that needs gigabytes.
+    const long long MAX_PIXELS = 64LL * 1024 * 1024;
+    image_t         img;
+    int             parts = 0;
+    if(stbi_info(file.c_str(), &img.w, &img.h, &parts) && static_cast<long long>(img.w) * img.h <= MAX_PIXELS)
     {
-        img.id = nvgCreateImage(m_vg, path.c_str(), NVG_IMAGE_REPEATX | NVG_IMAGE_REPEATY);
-        if(img.id > 0)
+        img.id = nvgCreateImage(m_vg, file.c_str(), NVG_IMAGE_REPEATX | NVG_IMAGE_REPEATY);
+    }
+    if(img.id <= 0)
+    {
+        img = image_t();
+        fprintf(stderr, "mdhoney: cannot show image '%s'\n", path.c_str());
+        if(web)
         {
-            nvgImageSize(m_vg, img.id, &img.w, &img.h);
-        } else
-        {
-            img.id = -1;
-            fprintf(stderr, "litehtml-nanovg: cannot load image '%s'\n", path.c_str());
+            m_web.reject(path); // it remembers the failure
+            return nullptr;
         }
     }
     auto& slot = m_images[path] = img;
     return slot.id >= 0 ? &slot : nullptr;
+}
+
+container_nanovg::image_status container_nanovg::status_of(const std::string& path)
+{
+    if(get_image(path))
+    {
+        return image_status::ready;
+    }
+    std::string file;
+    auto        state = web_images::is_web(path) ? m_web.request(path, file) : web_images::state::unusable;
+    return state == web_images::state::loading  ? image_status::loading
+           : state == web_images::state::failed ? image_status::failed
+                                                : image_status::none;
+}
+
+container_nanovg::image_status container_nanovg::status_of_image(const std::string& src)
+{
+    return status_of(resolve_url(src.c_str(), nullptr));
+}
+
+void container_nanovg::set_placeholder(NVGcolor box, NVGcolor border, NVGcolor arc, NVGcolor text, float scale)
+{
+    m_box_color    = box;
+    m_border_color = border;
+    m_arc_color    = arc;
+    m_text_color   = text;
+    m_scale        = scale;
+}
+
+// Fills the place of an image that is not there: with a spinner while it downloads, or a message.
+void container_nanovg::draw_placeholder(const litehtml::background_layer& layer, image_status status)
+{
+    const auto& o  = layer.origin_box;
+    float       cx = o.x + o.width / 2, cy = o.y + o.height / 2;
+    nvgSave(m_vg);
+    clip_layer(layer);
+    path_rounded_rect(layer.border_box, layer.border_radius);
+    nvgFillColor(m_vg, m_box_color);
+    nvgFill(m_vg);
+
+    if(status == image_status::loading)
+    {
+        // The classic CSS loader: a ring with one coloured quarter, turning once a second. litehtml
+        // has no CSS animations, so it is drawn here.
+        float radius = std::min(16.0f * m_scale, 0.35f * std::min<float>(o.width, o.height));
+        auto  now    = std::chrono::steady_clock::now().time_since_epoch();
+        auto  ms     = std::chrono::duration_cast<std::chrono::milliseconds>(now).count() % 1000;
+        float turn   = static_cast<float>(ms) / 1000.0f * 2 * NVG_PI;
+        nvgStrokeWidth(m_vg, radius * 0.25f);
+        nvgBeginPath(m_vg);
+        nvgCircle(m_vg, cx, cy, radius);
+        nvgStrokeColor(m_vg, m_border_color);
+        nvgStroke(m_vg);
+        nvgBeginPath(m_vg);
+        nvgArc(m_vg, cx, cy, radius, turn, turn + NVG_PI / 2, NVG_CW);
+        nvgLineCap(m_vg, NVG_ROUND);
+        nvgStrokeColor(m_vg, m_arc_color);
+        nvgStroke(m_vg);
+        m_spinning = true;
+    } else
+    {
+        // The clip hides the outer half of the border, so it is drawn twice as wide.
+        nvgStrokeWidth(m_vg, 2.0f * m_scale);
+        nvgStrokeColor(m_vg, m_border_color);
+        nvgStroke(m_vg);
+
+        // Smaller text in a small box, down to nothing if it would be unreadable.
+        const char* message = "Can't download image";
+        float       size    = std::min(14.5f * m_scale, 0.7f * static_cast<float>(o.height));
+        nvgFontFace(m_vg, "sans-serif");
+        nvgTextAlign(m_vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+        nvgFontSize(m_vg, size);
+        float width = nvgTextBounds(m_vg, 0, 0, message, nullptr, nullptr);
+        float room  = static_cast<float>(o.width) - 12.0f * m_scale;
+        if(width > room)
+        {
+            size *= std::max(room, 0.0f) / width;
+        }
+        if(size >= 6.0f * m_scale)
+        {
+            nvgFontSize(m_vg, size);
+            nvgFillColor(m_vg, m_text_color);
+            nvgText(m_vg, cx, cy, message, nullptr);
+        }
+    }
+    nvgRestore(m_vg);
 }
 
 void container_nanovg::load_image(const char* src, const char* baseurl, bool /*redraw_on_ready*/)
@@ -524,6 +629,13 @@ void container_nanovg::load_image(const char* src, const char* baseurl, bool /*r
 void container_nanovg::get_image_size(const char* src, const char* baseurl, litehtml::size& sz)
 {
     auto* img = get_image(resolve_url(src, baseurl));
+    if(!img && status_of(resolve_url(src, baseurl)) != image_status::none)
+    {
+        // Room for the spinner or message, in the usual shape of a picture. The page can still set the real size.
+        sz.width  = 320 * m_scale;
+        sz.height = 180 * m_scale;
+        return;
+    }
     sz.width  = img ? img->w : 0;
     sz.height = img ? img->h : 0;
 }
@@ -534,6 +646,11 @@ void container_nanovg::draw_image(litehtml::uint_ptr /*hdc*/, const litehtml::ba
     auto* img = get_image(resolve_url(url.c_str(), base_url.c_str()));
     if(!img)
     {
+        auto status = status_of(resolve_url(url.c_str(), base_url.c_str()));
+        if(status != image_status::none)
+        {
+            draw_placeholder(layer, status);
+        }
         return;
     }
     const auto& o = layer.origin_box;

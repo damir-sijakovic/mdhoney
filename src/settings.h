@@ -11,8 +11,9 @@ enum class theme_mode
 // What can be chosen in the right-click menu.
 struct settings_t
 {
-    theme_mode theme     = theme_mode::system;
-    bool       grayscale = false;
+    theme_mode theme      = theme_mode::system;
+    bool       grayscale  = false;
+    bool       web_images = true;
 };
 
 // Anything not saved yet has its default value.

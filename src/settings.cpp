@@ -41,6 +41,9 @@ settings_t load_settings()
         } else if(line == "grayscale=yes")
         {
             settings.grayscale = true;
+        } else if(line == "web_images=no")
+        {
+            settings.web_images = false;
         }
     }
     return settings;
@@ -66,6 +69,7 @@ void save_settings(const settings_t& settings)
     std::ofstream f(temp);
     f << "theme=" << name << "\n";
     f << "grayscale=" << (settings.grayscale ? "yes" : "no") << "\n";
+    f << "web_images=" << (settings.web_images ? "yes" : "no") << "\n";
     f.close();
     if(!f || rename(temp.c_str(), path.c_str()) != 0)
     {

@@ -92,6 +92,11 @@ th, td { border: 1px solid @rule; padding: 0.4em 0.8em; }
 th { background: @table_head; font-weight: bold; }
 tr:nth-child(even) td { background: @table_stripe; }
 img { max-width: 100%; border-radius: 6px; }
+a .alt-image { color: @link; }
+.alt-image {
+  display: inline-block; font-size: 0.88em; color: @muted; line-height: 1.4; margin: 0.15em 0;
+  background: @code_bg; border: 1px solid @rule; border-radius: 6px; padding: 0.25em 0.7em;
+}
 mark { background: @mark; color: @text; padding: 0 0.15em; }
 kbd {
   font-family: monospace; font-size: 0.85em; padding: 0.05em 0.4em;

@@ -4,6 +4,7 @@
 
 #include <litehtml.h>
 #include "nanovgx.h"
+#include "web_images.h"
 
 #include <functional>
 #include <map>
@@ -25,6 +26,19 @@ class container_nanovg : public litehtml::document_container
 
     // Directory used to resolve relative URLs (images, stylesheets).
     void set_base_dir(const std::string& dir) { m_base_dir = dir; }
+
+    // Images from the web. While one downloads, a spinner is shown in its place, and a message if that fails.
+    web_images& web() { return m_web; }
+    void        set_placeholder(NVGcolor box, NVGcolor border, NVGcolor arc, NVGcolor text, float scale);
+    bool        spinning() const { return m_spinning; } // a spinner was drawn in the last frame
+    enum class image_status
+    {
+        ready,
+        loading,
+        failed, // could not be downloaded
+        none    // missing, not a usable picture, or not allowed to load
+    };
+    image_status status_of_image(const std::string& src);
 
     // Call once per frame before document::draw() (after nvgBeginFrame).
     void begin_frame(int width, int height);
@@ -105,6 +119,8 @@ class container_nanovg : public litehtml::document_container
 
     std::string resolve_url(const char* src, const char* baseurl) const;
     image_t*    get_image(const std::string& path);
+    image_status status_of(const std::string& path);
+    void         draw_placeholder(const litehtml::background_layer& layer, image_status status);
     int         find_face(const std::string& families, int weight, bool italic, bool& fake_italic) const;
     void        apply_clip();
     void        clip_layer(const litehtml::background_layer& layer);
@@ -122,4 +138,8 @@ class container_nanovg : public litehtml::document_container
     int                            m_height         = 600;
     std::vector<litehtml::position> m_clips;
     std::map<std::string, image_t> m_images;
+    web_images                     m_web;
+    NVGcolor                       m_box_color{}, m_border_color{}, m_arc_color{}, m_text_color{};
+    float                          m_scale    = 1.0f;
+    bool                           m_spinning = false;
 };

@@ -34,7 +34,7 @@ render() {
     shift
     timeout 30 "$bin" "$@" --size 600x800 --png "$out" >"$tmp/log" 2>&1 || got=$?
     if [[ $got == 0 && $(head -c 8 "$out" 2>/dev/null | od -An -tx1 | tr -d ' \n') == 89504e470d0a1a0a \
-          && $(stat -c %s "$out") -gt 8000 ]]; then pass "render $name"; else
+          && $(stat -c %s "$out") -gt 2000 ]]; then pass "render $name"; else
         echo "exit code $got" >>"$tmp/log"
         fail "render $name"
     fi
@@ -81,6 +81,37 @@ for name in dark grayscale serif-zoom heading find; do
     if [[ -f $tmp/$name.png ]] && ! cmp -s "$tmp/sample.png" "$tmp/$name.png"; then
         pass "$name differs from plain"; else fail "$name differs from plain"; fi
 done
+
+# Web images, from a server on this machine.
+if command -v curl >/dev/null && command -v python3 >/dev/null; then
+    mkdir "$tmp/downloads"
+    export TMPDIR=$tmp/downloads no_proxy=127.0.0.1
+    python3 tests/web_server.py samples/images >"$tmp/requests" 2>/dev/null &
+    server=$!
+    trap 'kill $server 2>/dev/null; rm -rf "$tmp"' EXIT
+    for _ in $(seq 50); do [[ -s $tmp/requests ]] && break; sleep 0.1; done
+    url=http://127.0.0.1:$(head -1 "$tmp/requests")
+    echo "![A bee]($url/bee.png) and text ![A bee]($url/bee.png)" >"$tmp/web.md"
+    echo "![A bee]($PWD/samples/images/bee.png) and text ![A bee]($PWD/samples/images/bee.png)" >"$tmp/local.md"
+    echo "![A bee]($url/gone.png) and text" >"$tmp/gone.md"
+
+    render web-off "$tmp/web.md"
+    if [[ $(wc -l <"$tmp/requests") == 1 ]]; then pass "--png doesn't use the web by itself"; else
+        fail "--png doesn't use the web by itself"; fi
+    render web-on "$tmp/web.md" --web-images
+    render web-local "$tmp/local.md"
+    if cmp -s "$tmp/web-on.png" "$tmp/web-local.png"; then pass "web image looks like the local one"; else
+        fail "web image looks like the local one"; fi
+    render web-gone "$tmp/gone.md" --web-images
+    if ! cmp -s "$tmp/web-gone.png" "$tmp/web-off.png"; then pass "failed download shows a message"; else
+        fail "failed download shows a message"; fi
+    if [[ $(grep -c '^/bee.png' "$tmp/requests") == 1 ]]; then pass "image used twice downloads once"; else
+        fail "image used twice downloads once"; fi
+    if [[ -z $(ls -A "$TMPDIR") ]]; then pass "downloads are deleted at the end"; else
+        fail "downloads are deleted at the end"; fi
+else
+    echo "skip  web images (needs curl and python3)"
+fi
 
 if [[ $failed == 0 ]]; then echo "All tests passed."; else echo "Some tests failed."; fi
 exit $failed

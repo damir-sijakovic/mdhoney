@@ -1,5 +1,5 @@
 .\" @VERSION@ is filled in from the VERSION file by "make install".
-.TH MDHONEY 1 2026-12-29 "mdhoney @VERSION@" "User Commands"
+.TH MDHONEY 1 2026-12-30 "mdhoney @VERSION@" "User Commands"
 .SH NAME
 mdhoney \- small, fast Markdown reader
 .SH SYNOPSIS
@@ -8,6 +8,7 @@ mdhoney \- small, fast Markdown reader
 .RB [ \-\-light | \-\-dark | \-\-system ]
 .RB [ \-\-grayscale ]
 .RB [ \-\-serif ]
+.RB [ \-\-web\-images | \-\-no\-web\-images ]
 .RB [ \-\-zoom
 .IR factor ]
 .RB [ \-\-find
@@ -53,6 +54,14 @@ The right\-click menu can turn this on and remember it.
 .TP
 .B \-\-serif
 Use a serif font for body text.
+.TP
+.BR \-\-web\-images ", " \-\-no\-web\-images
+Load images from the web, or show their alt text instead, for this run only.
+They are loaded by default, except with
+.BR \-\-png .
+This needs
+.BR curl (1).
+The right\-click menu can turn it off and remember that.
 .TP
 .BI \-\-zoom " factor"
 Set the zoom, from 0.5 to 3.0.
@@ -154,7 +163,9 @@ or
 .BR system ,
 and
 .B grayscale
-is
+and
+.B web_images
+are
 .B yes
 or
 .BR no .
@@ -163,6 +174,14 @@ It is under
 instead of
 .I ~/.config
 if that is set.
+.TP
+.I /tmp/mdhoney-*
+Downloaded images, or under
+.B $TMPDIR
+if that is set.
+Deleted when
+.B mdhoney
+closes.
 .SH EXAMPLES
 Open a file at a heading:
 .PP
@@ -180,6 +199,7 @@ mdhoney notes.md \-\-dark \-\-size 900x1200 \-\-png notes.png
 .EE
 .RE
 .SH SEE ALSO
+.BR curl (1),
 .BR xdg\-open (1)
 .PP
 Project page: https://github.com/damir\-sijakovic/mdhoney
